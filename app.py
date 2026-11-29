@@ -131,7 +131,7 @@ def main() -> None:
 
     left, right = st.columns([1, 1.2], gap="large")
     with left:
-        st.image(image, caption="Uploaded image", use_container_width=True)
+        st.image(image, caption="Uploaded image", width="stretch")
     with right:
         st.subheader("Screening result")
         try:
