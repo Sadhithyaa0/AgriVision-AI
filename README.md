@@ -25,22 +25,26 @@ Provide an accessible upload and screening workflow that validates an image, app
 - HTTPS model acquisition with required SHA-256 verification for remote artifacts.
 - JPG, PNG, and WebP validation, EXIF-oriented preview, and 10 MB upload limit.
 - Class mapping and feature-dimension validation before inference.
+- Responsive forest-green, sage, and warm-ivory interface with a preview and explicit Analyze step.
 - Plain-language label explanation, symptoms to inspect, general prevention prompts, and uncertainty warnings.
-- No image or prediction persistence; no SQLite database or API credentials required.
+- Interactive model-performance dashboard populated only from `results/metrics.json`.
+- Downloadable PDF screening report and minimal session-only recent-label history; uploaded images are not retained.
+- No SQLite database or API credentials required by the local application.
 
 ## Screenshots
 
-No application screenshot is included yet. The trained hybrid artifact has passed a local inference smoke check on four external leaf photographs. Add screenshots only after capturing the actual running application; do not use mock prediction screens.
+No application screenshot is included yet. Capture screenshots from the running application after local review; do not use mock prediction screens.
 
 ## Technology stack
 
-Python 3.11+, Streamlit, PyTorch, Torchvision, ResNet50, OpenCV headless, NumPy, scikit-learn, joblib, Pillow, Git, and GitHub. Optional training and notebook tools are in `requirements-training.txt`; test tools are in `requirements-dev.txt`.
+Python 3.11+, Streamlit, Plotly, PyTorch, Torchvision, ResNet50, OpenCV headless, NumPy, scikit-learn, joblib, Pillow, Git, and GitHub. Optional training and notebook tools are in `requirements-training.txt`; test tools are in `requirements-dev.txt`.
 
 ## System architecture
 
 ```text
 Browser upload
-  -> app.py (Streamlit navigation, preview, result report)
+  -> app.py (Streamlit navigation, preview, explicit analysis action)
+  -> ui/theme.py + ui/dashboard.py (visual system and saved-metrics view)
   -> services/image_validation.py (format, size, integrity and pixel checks)
   -> services/prediction_service.py (frontend/backend boundary)
   -> ml/model_loader.py (trusted artifact lookup, HTTPS + SHA-256, schema checks)
@@ -49,6 +53,7 @@ Browser upload
        └─ original RGB colour features (52 values)
   -> ml/hybrid_predictor.py (class mapping, prediction and optional scores)
   -> core/disease_info.py (label explanation and cautious visual prompts)
+  -> services/reporting.py (downloadable one-page PDF report)
 
 notebooks/AgriVision_AI_Training.ipynb -> existing MobileNetV3 legacy training path
 External trusted training/release process -> models/best_model.joblib (not committed)
@@ -100,7 +105,7 @@ The ResNet ImageNet weights use Torchvision's official `ResNet50_Weights.IMAGENE
 
 ## Model evaluation metrics
 
-No compatible trained hybrid artifact or evaluation report is included. Therefore this repository makes no accuracy, precision, recall, or F1 claim. The legacy notebook computes test metrics for its own MobileNet run; those values must not be attributed to the hybrid backend. Report measured metrics only with the evaluated artifact, dataset provenance, and split methodology.
+The **Model performance** page reads the supplied `results/metrics.json` record. It displays five-fold cross-validation comparisons separately from the selected Logistic Regression model's held-out PlantVillage results. The record reports mean CV accuracy 94.59%, mean CV macro F1 94.56%, held-out test accuracy 95.20%, and held-out macro F1 95.20%. These figures describe the recorded PlantVillage subset and split only; they are not field-performance claims. The hybrid training source and dataset are not included in this repository, so the reported values and training pipeline are not independently reproduced here. The legacy notebook's metrics, when generated, belong to its separate MobileNetV3 model.
 
 ## Installation instructions
 
@@ -124,7 +129,7 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-For local test execution install `requirements-dev.txt`. Notebook and reporting tools are optional and install from `requirements-training.txt`. Runtime requirements keep the CPU PyTorch/Torchvision pair pinned together and use headless OpenCV for cloud deployment.
+For local test execution install `requirements-dev.txt`. Notebook and training tools are optional and install from `requirements-training.txt`. Runtime requirements keep the CPU PyTorch/Torchvision pair pinned together, use NumPy compatible with Python 3.11, and use headless OpenCV for cloud deployment. Plotly provides interactive charts; PDF creation uses the Python standard library.
 
 ## Local execution instructions
 
@@ -134,7 +139,7 @@ From the repository root:
 streamlit run app.py
 ```
 
-The home page and navigation work without trained artifacts. Choose **Hybrid ResNet50 + Classical ML** to use the new backend. If no model is configured, the app clearly reports that no prediction was made. The **MobileNetV3 (legacy)** option remains available for a compatible checkpoint from the existing notebook.
+The overview, saved-metrics dashboard, and navigation work without a model artifact. On **Leaf analysis**, upload a JPG, PNG, or WebP image and select **Analyze leaf** to run the selected backend. If the hybrid model is not configured, the app clearly reports that no prediction was made. The **MobileNetV3 (legacy)** option remains available for a compatible checkpoint from the existing notebook. A result can be downloaded as a one-page PDF. Recent labels are retained only for the current browser session; image files are not stored.
 
 ## Model checkpoint acquisition
 
@@ -145,7 +150,37 @@ The friend’s public reference repository does not contain a trained `best_mode
 - `feature_dim`: integer `2100`.
 - Optional `model_name` for display.
 
-The verified artifact is `models/best_model.joblib` with SHA-256 `93f4aa2618e9223e140618225522fb2c07337bdb423b560d6a48215e81f24f43`. Its manifest and training metrics are recorded in `models/best_model.manifest.json` and `results/metrics.json`. The artifact is intentionally excluded from Git. For local use, place the verified file at `models/best_model.joblib`; for Cloud use, host the exact file on an HTTPS endpoint or GitHub Release and configure both `AGRIVISION_HYBRID_MODEL_URL` and `AGRIVISION_HYBRID_MODEL_SHA256` in Streamlit secrets. The app downloads to temporary storage and verifies the digest before deserialization. A checksum provides file-integrity checking; it does not establish provenance for a pickle-based `joblib` artifact. Only load the supplied, provenance-checked artifact or another trusted, reviewed source.
+The verified artifact is `models/best_model.joblib` with SHA-256 `93f4aa2618e9223e140618225522fb2c07337bdb423b560d6a48215e81f24f43`. Its manifest and training metrics are recorded in `models/best_model.manifest.json` and `results/metrics.json`. The artifact is intentionally excluded from Git. For local use, place the verified file at `models/best_model.joblib`.
+
+### Host the verified artifact as a GitHub Release asset
+
+The public repository is [Sadhithyaa0/AgriVision-AI](https://github.com/Sadhithyaa0/AgriVision-AI). Once the verified artifact is available locally:
+
+1. Confirm the file is `models/best_model.joblib` and verify it in PowerShell from the project root:
+
+   ```powershell
+   Get-FileHash .\models\best_model.joblib -Algorithm SHA256
+   ```
+
+   Confirm the result is exactly `93f4aa2618e9223e140618225522fb2c07337bdb423b560d6a48215e81f24f43` before uploading. A mismatch means stop and do not publish that file.
+2. Open the repository on GitHub, go to **Releases**, choose **Draft a new release**, enter a release tag (for example, a new version tag you choose), and attach the existing `best_model.joblib` file as a release asset. Publish the release only after verifying the file and tag. Do not add the model to a Git commit.
+3. Copy the asset's direct HTTPS download URL. It should follow this form, with your actual release tag substituted:
+
+   ```text
+   https://github.com/Sadhithyaa0/AgriVision-AI/releases/download/<release-tag>/best_model.joblib
+   ```
+
+4. Test that URL in a private/incognito browser window (not signed in to GitHub) and confirm it downloads the asset. Then calculate the downloaded file's SHA-256 and confirm it matches the digest above.
+5. In the Streamlit Community Cloud app's **Settings → Secrets** (or **Advanced settings → Secrets** during initial deployment), add both required entries, substituting the real release tag in the URL:
+
+   ```toml
+   AGRIVISION_HYBRID_MODEL_URL = "https://github.com/Sadhithyaa0/AgriVision-AI/releases/download/<release-tag>/best_model.joblib"
+   AGRIVISION_HYBRID_MODEL_SHA256 = "93f4aa2618e9223e140618225522fb2c07337bdb423b560d6a48215e81f24f43"
+   ```
+
+   Save the settings and reboot/redeploy the app so it reads the secrets. Keep secret values out of Git and chat. These are configuration values for the public model URL and integrity digest; do not put a GitHub token in either value.
+
+Both secrets are required for remote model acquisition. If the local artifact is absent and either secret is missing or invalid, the application reports that the hybrid model is unavailable and makes no prediction. When configured, it downloads into temporary storage and verifies the SHA-256 before deserialization. A checksum confirms file integrity; it does not establish provenance for a pickle-based `joblib` artifact. Only load the supplied, provenance-checked artifact or another trusted, reviewed source. Streamlit's supported secrets configuration is documented in the [Community Cloud secrets guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management).
 
 The legacy MobileNet backend uses separate variables: `AGRIVISION_MODEL_URL` and `AGRIVISION_MODEL_SHA256`.
 
@@ -184,7 +219,7 @@ cd AgriVision-AI
 
 ```bash
 git status
-git add app.py config core ml services tests requirements.txt requirements-dev.txt requirements-training.txt README.md
+git add app.py .streamlit config core ml services ui tests results requirements.txt requirements-dev.txt requirements-training.txt README.md TECHNICAL_AUDIT.md
 git status
 git commit -m "Integrate hybrid crop disease inference backend"
 git push
@@ -197,7 +232,7 @@ git push
 1. Push the reviewed project branch to the existing GitHub repository.
 2. Sign in to [Streamlit Community Cloud](https://share.streamlit.io/) with GitHub and authorize repository access.
 3. Create an app using the repository, the selected branch, and root `app.py`.
-4. Host `best_model.joblib` as a release asset or on a trusted HTTPS model host. Add `AGRIVISION_HYBRID_MODEL_URL` and `AGRIVISION_HYBRID_MODEL_SHA256` in app secrets, using the exact artifact URL and digest above. Both are required for remote download. Do not place the checkpoint in Git. The MobileNet legacy backend uses its separate variable pair.
+4. Follow the verified-artifact GitHub Release procedure above and configure both required hybrid model secrets. Do not place the checkpoint in Git. The MobileNet legacy backend uses its separate variable pair.
 5. Deploy, open the assigned public URL, and check navigation, image upload, model status, inference when an artifact is configured, disease information, and invalid input handling.
 
 This repository has not been deployed to Community Cloud as part of this implementation. A public deployment URL and deployment success must not be claimed until the hosted app is opened and tested. See the [official Community Cloud deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy).
@@ -205,16 +240,16 @@ This repository has not been deployed to Community Cloud as part of this impleme
 ## Project limitations
 
 - The trained classifier is based on a 150-images-per-class PlantVillage subset. Its 95.20% held-out test accuracy and macro F1 are benchmark results from that split, not evidence of equivalent field performance. No dataset or independent field-validation results are included.
+- The hybrid training source is not in this checkout; data leakage checks and independent reproduction of the supplied metrics could not be completed from the available files.
 - The reference repository does not include a model artifact or a verified `LICENSE` file. This project does not copy its source files.
 - PlantVillage-style images are controlled benchmark images and may not represent field conditions, local varieties, mixed symptoms, pests, nutrient stress, or different image capture.
 - A classifier only ranks learned classes. The score is shown as an uncalibrated model score, not a calibrated probability of diagnosis.
 - Symptom cues are broad inspection prompts, not confirmed disease descriptions or a treatment guide.
 - The ResNet50 ImageNet weights may need to download on first run. Community Cloud CPU and memory limits may affect startup and inference time.
-- Community Cloud local storage is ephemeral. This app does not persist images or predictions.
+- Community Cloud local storage is ephemeral. Uploaded images are not saved; session-only label history disappears when the session ends.
 
 ## Future enhancements
 
-- Add a reviewed hybrid training notebook and reproducible artifact-generation pipeline after source permission/license is established.
 - Collect permissioned regionally representative field images and validate with crop specialists.
 - Use group-aware splits, per-class error analysis, calibration, and out-of-distribution checks.
 - Add source-reviewed, locale-specific extension guidance and accessible multilingual support.
