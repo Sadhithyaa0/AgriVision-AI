@@ -156,31 +156,39 @@ The verified artifact is `models/best_model.joblib` with SHA-256 `93f4aa2618e922
 
 The public repository is [Sadhithyaa0/AgriVision-AI](https://github.com/Sadhithyaa0/AgriVision-AI). Once the verified artifact is available locally:
 
-1. Confirm the file is `models/best_model.joblib` and verify it in PowerShell from the project root:
+1. Confirm the model is `models/best_model.joblib` and verify the model file itself in PowerShell from the project root:
 
    ```powershell
    Get-FileHash .\models\best_model.joblib -Algorithm SHA256
    ```
 
-   Confirm the result is exactly `93f4aa2618e9223e140618225522fb2c07337bdb423b560d6a48215e81f24f43` before uploading. A mismatch means stop and do not publish that file.
-2. Open the repository on GitHub, go to **Releases**, choose **Draft a new release**, enter a release tag (for example, a new version tag you choose), and attach the existing `best_model.joblib` file as a release asset. Publish the release only after verifying the file and tag. Do not add the model to a Git commit.
-3. Copy the asset's direct HTTPS download URL. It should follow this form, with your actual release tag substituted:
+   Confirm the result is exactly `93f4aa2618e9223e140618225522fb2c07337bdb423b560d6a48215e81f24f43` before packaging. A mismatch means stop and do not publish that file.
+2. Create a ZIP outside the repository so it contains exactly one root-level file named `best_model.joblib`:
 
-   ```text
-   https://github.com/Sadhithyaa0/AgriVision-AI/releases/download/<release-tag>/best_model.joblib
+   ```powershell
+   $archivePath = Join-Path $env:TEMP 'best_model.zip'
+   Compress-Archive -LiteralPath .\models\best_model.joblib -DestinationPath $archivePath -Force
    ```
 
-4. Test that URL in a private/incognito browser window (not signed in to GitHub) and confirm it downloads the asset. Then calculate the downloaded file's SHA-256 and confirm it matches the digest above.
-5. In the Streamlit Community Cloud app's **Settings → Secrets** (or **Advanced settings → Secrets** during initial deployment), add both required entries, substituting the real release tag in the URL:
+   The loader rejects nested paths, extra entries, traversal names, encrypted entries, and archives or extracted models over 512 MB. The ZIP is only a transport container; the configured SHA-256 remains the digest of the extracted `.joblib`, not of `best_model.zip`.
+3. Open the repository on GitHub, go to **Releases**, choose **Draft a new release**, enter a release tag (for example, a new version tag you choose), and attach `$archivePath` (`best_model.zip`) as the release asset. Publish the release only after checking the archive contents and model digest. Do not add the model or ZIP to a Git commit.
+4. Copy the asset's direct HTTPS download URL. It should follow this form, with your actual release tag substituted:
+
+   ```text
+   https://github.com/Sadhithyaa0/AgriVision-AI/releases/download/<release-tag>/best_model.zip
+   ```
+
+5. Test that URL in a private/incognito browser window (not signed in to GitHub) and confirm it downloads. Extract the ZIP to a temporary folder and calculate the extracted `best_model.joblib` SHA-256; it must match the digest above.
+6. In the Streamlit Community Cloud app's **Settings → Secrets** (or **Advanced settings → Secrets** during initial deployment), add both required entries, substituting the real release tag in the URL:
 
    ```toml
-   AGRIVISION_HYBRID_MODEL_URL = "https://github.com/Sadhithyaa0/AgriVision-AI/releases/download/<release-tag>/best_model.joblib"
+   AGRIVISION_HYBRID_MODEL_URL = "https://github.com/Sadhithyaa0/AgriVision-AI/releases/download/<release-tag>/best_model.zip"
    AGRIVISION_HYBRID_MODEL_SHA256 = "93f4aa2618e9223e140618225522fb2c07337bdb423b560d6a48215e81f24f43"
    ```
 
    Save the settings and reboot/redeploy the app so it reads the secrets. Keep secret values out of Git and chat. These are configuration values for the public model URL and integrity digest; do not put a GitHub token in either value.
 
-Both secrets are required for remote model acquisition. If the local artifact is absent and either secret is missing or invalid, the application reports that the hybrid model is unavailable and makes no prediction. When configured, it downloads into temporary storage and verifies the SHA-256 before deserialization. A checksum confirms file integrity; it does not establish provenance for a pickle-based `joblib` artifact. Only load the supplied, provenance-checked artifact or another trusted, reviewed source. Streamlit's supported secrets configuration is documented in the [Community Cloud secrets guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management).
+Both secrets are required for remote model acquisition. If the local artifact is absent and either secret is missing or invalid, the application reports that the hybrid model is unavailable and makes no prediction. When configured, it downloads the ZIP into temporary storage, accepts only the single root-level `best_model.joblib`, verifies that extracted file's SHA-256, and only then makes it available to the loader. A checksum confirms file integrity; it does not establish provenance for a pickle-based `joblib` artifact. Only load the supplied, provenance-checked artifact or another trusted, reviewed source. Streamlit's supported secrets configuration is documented in the [Community Cloud secrets guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management).
 
 The legacy MobileNet backend uses separate variables: `AGRIVISION_MODEL_URL` and `AGRIVISION_MODEL_SHA256`.
 

@@ -5,11 +5,15 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import stat
 import tempfile
 import urllib.error
 import urllib.request
+import zipfile
+import zlib
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import joblib
 import numpy as np
@@ -25,6 +29,7 @@ DEFAULT_MODEL_PATH = HYBRID_MODEL_PATH
 MODEL_URL_ENV = HYBRID_MODEL_URL_ENV
 MODEL_SHA256_ENV = HYBRID_MODEL_SHA256_ENV
 MAX_MODEL_BYTES = 512 * 1024 * 1024
+MODEL_ARCHIVE_MEMBER = "best_model.joblib"
 
 
 class ModelArtifactError(RuntimeError):
@@ -39,6 +44,55 @@ def sha256_file(path: str | Path) -> str:
     return digest.hexdigest()
 
 
+def _extract_model_archive(archive_path: Path, cache_dir: Path) -> Path:
+    """Extract the one permitted model member into a private temporary file."""
+    extracted_path: Path | None = None
+    try:
+        with zipfile.ZipFile(archive_path) as archive:
+            members = archive.infolist()
+            if len(members) != 1:
+                raise ModelArtifactError("The model ZIP must contain exactly one file named best_model.joblib.")
+            member = members[0]
+            if (
+                member.filename != MODEL_ARCHIVE_MEMBER
+                or member.orig_filename != MODEL_ARCHIVE_MEMBER
+                or member.is_dir()
+            ):
+                raise ModelArtifactError("The model ZIP must contain best_model.joblib at its root and no other entries.")
+            if member.flag_bits & 0x1:
+                raise ModelArtifactError("Encrypted model ZIP entries are not supported.")
+            unix_mode = member.external_attr >> 16
+            file_type = stat.S_IFMT(unix_mode)
+            if file_type not in (0, stat.S_IFREG) or member.external_attr & 0x10:
+                raise ModelArtifactError("The model ZIP entry must be a regular file, not a directory or link.")
+            if member.file_size > MAX_MODEL_BYTES:
+                raise ModelArtifactError("The extracted model exceeds the 512 MB safety limit.")
+
+            written = 0
+            with archive.open(member, "r") as source, tempfile.NamedTemporaryFile(
+                mode="wb", prefix="model-", suffix=".joblib.part", dir=cache_dir, delete=False
+            ) as output:
+                extracted_path = Path(output.name)
+                while chunk := source.read(1024 * 1024):
+                    written += len(chunk)
+                    if written > MAX_MODEL_BYTES:
+                        raise ModelArtifactError("The extracted model exceeds the 512 MB safety limit.")
+                    output.write(chunk)
+            if written != member.file_size:
+                raise ModelArtifactError("The model ZIP entry size is inconsistent or truncated.")
+    except ModelArtifactError:
+        if extracted_path is not None:
+            extracted_path.unlink(missing_ok=True)
+        raise
+    except (zipfile.BadZipFile, RuntimeError, OSError, EOFError, zlib.error) as exc:
+        if extracted_path is not None:
+            extracted_path.unlink(missing_ok=True)
+        raise ModelArtifactError(f"The configured model ZIP is invalid or could not be extracted: {exc}") from exc
+    if extracted_path is None:  # defensive; a permitted member always creates the file
+        raise ModelArtifactError("Could not create a temporary file for the extracted model.")
+    return extracted_path
+
+
 def resolve_model_path(
     *,
     local_path: str | Path = DEFAULT_MODEL_PATH,
@@ -48,7 +102,8 @@ def resolve_model_path(
     """Return a local artifact or download an HTTPS artifact after hash check.
 
     A local artifact is treated as operator-supplied and trusted. Remote
-    artifacts always require a SHA-256 digest and are installed atomically.
+    artifacts may be raw joblib files or ZIPs containing exactly one root-level
+    ``best_model.joblib``. The extracted model is digest-checked before caching.
     """
     url = (url if url is not None else os.getenv(MODEL_URL_ENV, "")).strip()
     expected = (expected_sha256 if expected_sha256 is not None else os.getenv(MODEL_SHA256_ENV, ""))
@@ -75,33 +130,39 @@ def resolve_model_path(
     if destination.is_file() and sha256_file(destination) == expected:
         return destination
 
-    temporary: Path | None = None
+    download_path: Path | None = None
+    candidate_path: Path | None = None
     request = urllib.request.Request(url, headers={"User-Agent": "AgriVision-AI/1.0"})
     total = 0
     try:
         with tempfile.NamedTemporaryFile(
-            mode="wb", prefix="model-", suffix=".joblib.part", dir=cache_dir, delete=False
+            mode="wb", prefix="model-download-", suffix=".part", dir=cache_dir, delete=False
         ) as output:
-            temporary = Path(output.name)
+            download_path = Path(output.name)
             with urllib.request.urlopen(request, timeout=60) as response:
                 while chunk := response.read(1024 * 1024):
                     total += len(chunk)
                     if total > MAX_MODEL_BYTES:
                         raise ModelArtifactError("The model download exceeds the 512 MB safety limit.")
                     output.write(chunk)
-        if temporary is None:  # defensive; NamedTemporaryFile always sets this
+        if download_path is None:  # defensive; NamedTemporaryFile always sets this
             raise ModelArtifactError("Could not create a temporary model download file.")
-        if sha256_file(temporary) != expected:
+
+        is_zip_url = urlsplit(url).path.lower().endswith(".zip")
+        if is_zip_url or zipfile.is_zipfile(download_path):
+            candidate_path = _extract_model_archive(download_path, cache_dir)
+        else:
+            candidate_path = download_path
+        if sha256_file(candidate_path) != expected:
             raise ModelArtifactError("The downloaded model SHA-256 does not match the configured digest.")
-        temporary.replace(destination)
+        candidate_path.replace(destination)
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
         raise ModelArtifactError(f"Could not download the configured hybrid model: {exc}") from exc
-    except Exception:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
-        raise
+    finally:
+        if download_path is not None:
+            download_path.unlink(missing_ok=True)
+        if candidate_path is not None and candidate_path != download_path:
+            candidate_path.unlink(missing_ok=True)
     return destination
 
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import hashlib
 import os
+import zipfile
 
 import joblib
 import numpy as np
@@ -150,6 +151,116 @@ def test_remote_model_download_requires_https_and_verified_sha(monkeypatch):
             url="https://models.example.test/other.joblib",
             expected_sha256="0" * 64,
         )
+
+
+def _zip_model(payload: bytes, member_name: str = "best_model.joblib", extra: tuple[str, bytes] | None = None) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(member_name, payload)
+        if extra is not None:
+            archive.writestr(extra[0], extra[1])
+    return buffer.getvalue()
+
+
+def test_remote_zip_download_extracts_model_and_verifies_extracted_digest(monkeypatch):
+    import ml.model_loader as loader
+
+    payload = b"reviewed model bytes"
+    archive_bytes = _zip_model(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+    monkeypatch.setattr(loader.urllib.request, "urlopen", lambda *_args, **_kwargs: io.BytesIO(archive_bytes))
+
+    result = resolve_model_path(
+        url="https://github.com/example/release/download/v1/best_model.zip",
+        expected_sha256=digest,
+    )
+
+    try:
+        assert result.name == f"best_model-{digest}.joblib"
+        assert result.read_bytes() == payload
+        assert loader.sha256_file(result) == digest
+    finally:
+        result.unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize(
+    "archive_bytes",
+    [
+        _zip_model(b"model", "../best_model.joblib"),
+        _zip_model(b"model", "folder/best_model.joblib"),
+        _zip_model(b"model", extra=("unexpected.txt", b"extra")),
+    ],
+    ids=["path-traversal", "nested-layout", "extra-member"],
+)
+def test_remote_zip_rejects_unsafe_or_unexpected_layout(monkeypatch, tmp_path, archive_bytes):
+    import ml.model_loader as loader
+
+    monkeypatch.setattr(loader.urllib.request, "urlopen", lambda *_args, **_kwargs: io.BytesIO(archive_bytes))
+    monkeypatch.setattr(loader.tempfile, "gettempdir", lambda: str(tmp_path))
+    with pytest.raises(ModelArtifactError, match="exactly one file|root"):
+        resolve_model_path(url="https://models.example.test/best_model.zip", expected_sha256="0" * 64)
+
+
+def test_remote_zip_checksum_mismatch_is_rejected(monkeypatch, tmp_path):
+    import ml.model_loader as loader
+
+    archive_bytes = _zip_model(b"different model bytes")
+    monkeypatch.setattr(loader.urllib.request, "urlopen", lambda *_args, **_kwargs: io.BytesIO(archive_bytes))
+    monkeypatch.setattr(loader.tempfile, "gettempdir", lambda: str(tmp_path))
+    with pytest.raises(ModelArtifactError, match="does not match"):
+        resolve_model_path(url="https://models.example.test/best_model.zip", expected_sha256="0" * 64)
+    assert list((tmp_path / "agrivision" / "hybrid").iterdir()) == []
+
+
+def test_remote_invalid_zip_is_rejected(monkeypatch, tmp_path):
+    import ml.model_loader as loader
+
+    monkeypatch.setattr(loader.urllib.request, "urlopen", lambda *_args, **_kwargs: io.BytesIO(b"not a zip"))
+    monkeypatch.setattr(loader.tempfile, "gettempdir", lambda: str(tmp_path))
+    with pytest.raises(ModelArtifactError, match="ZIP is invalid"):
+        resolve_model_path(url="https://models.example.test/best_model.zip", expected_sha256="0" * 64)
+    assert list((tmp_path / "agrivision" / "hybrid").iterdir()) == []
+
+
+def test_remote_download_exceeding_size_limit_is_rejected_and_removed(monkeypatch, tmp_path):
+    import ml.model_loader as loader
+
+    monkeypatch.setattr(loader.urllib.request, "urlopen", lambda *_args, **_kwargs: io.BytesIO(b"x" * 11))
+    monkeypatch.setattr(loader.tempfile, "gettempdir", lambda: str(tmp_path))
+    monkeypatch.setattr(loader, "MAX_MODEL_BYTES", 10)
+    with pytest.raises(ModelArtifactError, match="512 MB safety limit"):
+        resolve_model_path(url="https://models.example.test/best_model.zip", expected_sha256="0" * 64)
+    assert list((tmp_path / "agrivision" / "hybrid").iterdir()) == []
+
+
+def test_remote_zip_model_can_be_loaded_and_used_for_inference(monkeypatch, tmp_path):
+    import ml.model_loader as loader
+
+    serialized_model = tmp_path / "source.joblib"
+    joblib.dump(
+        {
+            "pipeline": FakePipeline(),
+            "class_names": ["Apple___healthy", "Apple___Apple_scab"],
+            "model_name": "Test classifier",
+            "feature_dim": FEATURE_DIM,
+        },
+        serialized_model,
+    )
+    model_bytes = serialized_model.read_bytes()
+    archive_bytes = _zip_model(model_bytes)
+    digest = hashlib.sha256(model_bytes).hexdigest()
+    monkeypatch.setattr(loader.urllib.request, "urlopen", lambda *_args, **_kwargs: io.BytesIO(archive_bytes))
+
+    model_path = resolve_model_path(
+        url="https://models.example.test/best_model.zip",
+        expected_sha256=digest,
+    )
+    try:
+        artifact = load_model_artifact(model_path)
+        prediction = HybridPredictor(artifact, FixedExtractor()).predict(Image.new("RGB", (4, 4)))
+        assert prediction.predicted_label == "Apple___Apple_scab"
+    finally:
+        model_path.unlink(missing_ok=True)
 
 
 def test_invalid_classifier_scores_are_rejected():
