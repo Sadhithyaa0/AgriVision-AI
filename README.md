@@ -1,6 +1,6 @@
 # AgriVision AI
 
-AI-powered crop disease screening and agricultural decision-support prototype built with PyTorch, MobileNetV3-Small, and Streamlit.
+AI-powered crop disease detection and agricultural decision-support platform using deep learning, PyTorch, MobileNetV3 and Streamlit.
 
 > **Field-use disclaimer:** PlantVillage-trained models require additional field validation before agricultural deployment. Results from this prototype are not a diagnosis or treatment instruction. Consult a qualified local agricultural extension professional before taking crop-protection action.
 
@@ -78,7 +78,7 @@ No training run or evaluation has been supplied yet. Therefore, no accuracy, pre
 
 ## Installation instructions
 
-Install Python 3.10 or 3.11, Git, and the dependencies in `requirements.txt`. The pinned CPU-compatible PyTorch/Torchvision packages are intended for a small Streamlit deployment; GPU training is better suited to Colab.
+Install Python 3.11 or newer, Git, and the dependencies in `requirements.txt`. The pinned CPU-compatible PyTorch/Torchvision packages are intended for a small Streamlit deployment; GPU training is better suited to Colab.
 
 ```bash
 git clone https://github.com/<YOUR_GITHUB_USERNAME>/AgriVision-AI.git
@@ -119,18 +119,25 @@ The home page and navigation work without model weights. Image uploads are valid
 
 ## GitHub setup instructions
 
-Create a public or private GitHub repository named `AgriVision-AI` with description: “AI-powered crop disease detection and agricultural decision-support platform using deep learning, PyTorch, MobileNetV3 and Streamlit.” From this folder, the beginner-friendly Git steps are:
+Create a public GitHub repository named `AgriVision-AI` with description: “AI-powered crop disease detection and agricultural decision-support platform using deep learning, PyTorch, MobileNetV3 and Streamlit.” When creating it, leave GitHub's initialize-with-README option unchecked because this project already has files. This working folder already has a local Git history and commit. After creating the empty remote repository, run these two commands from this folder:
+
+```bash
+git remote add origin https://github.com/<YOUR_GITHUB_USERNAME>/AgriVision-AI.git
+git push -u origin main
+```
+
+`git remote add` connects this local project to the GitHub repository; `git push -u origin main` uploads the saved `main` branch and sets GitHub as its default upstream. Replace the username placeholder with your actual account name. GitHub may open its normal sign-in flow.
+
+If you are starting from a downloaded source archive in a new folder instead of this already-initialized working folder, use these setup commands first:
 
 ```bash
 git init -b main
 git add .
 git status
 git commit -m "Prepare AgriVision AI application"
-git remote add origin https://github.com/<YOUR_GITHUB_USERNAME>/AgriVision-AI.git
-git push -u origin main
 ```
 
-`git init` starts version history; `git add .` stages files; `git status` lets you check what will be included; `git commit` saves a local snapshot; `git remote add` connects the local project to your GitHub repository; `git push` uploads the commit. Replace the username placeholder with your actual account name. Never stage secrets or datasets. The `.gitignore` excludes common sensitive and generated files.
+`git init` starts version history; `git add .` stages files; `git status` lets you check what will be included; `git commit` saves a local snapshot. Never stage secrets or datasets. The `.gitignore` excludes common sensitive and generated files.
 
 ## Streamlit Community Cloud deployment instructions
 
