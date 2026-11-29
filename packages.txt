@@ -1,1 +1,0 @@
-# No operating-system packages are required by the application.

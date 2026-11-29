@@ -1,0 +1,171 @@
+{
+  "artifact": {
+    "file": "best_model.joblib",
+    "sha256": "93f4aa2618e9223e140618225522fb2c07337bdb423b560d6a48215e81f24f43",
+    "size_bytes": 691787,
+    "serialization": "joblib/pickle; load only the provenance-checked artifact"
+  },
+  "model": {
+    "name": "Logistic Regression",
+    "pipeline": [
+      [
+        "scaler",
+        "StandardScaler"
+      ],
+      [
+        "clf",
+        "LogisticRegression"
+      ]
+    ],
+    "feature_dim": 2100,
+    "class_count": 38,
+    "class_names": [
+      "Apple___Apple_scab",
+      "Apple___Black_rot",
+      "Apple___Cedar_apple_rust",
+      "Apple___healthy",
+      "Blueberry___healthy",
+      "Cherry_(including_sour)___Powdery_mildew",
+      "Cherry_(including_sour)___healthy",
+      "Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot",
+      "Corn_(maize)___Common_rust_",
+      "Corn_(maize)___Northern_Leaf_Blight",
+      "Corn_(maize)___healthy",
+      "Grape___Black_rot",
+      "Grape___Esca_(Black_Measles)",
+      "Grape___Leaf_blight_(Isariopsis_Leaf_Spot)",
+      "Grape___healthy",
+      "Orange___Haunglongbing_(Citrus_greening)",
+      "Peach___Bacterial_spot",
+      "Peach___healthy",
+      "Pepper,_bell___Bacterial_spot",
+      "Pepper,_bell___healthy",
+      "Potato___Early_blight",
+      "Potato___Late_blight",
+      "Potato___healthy",
+      "Raspberry___healthy",
+      "Soybean___healthy",
+      "Squash___Powdery_mildew",
+      "Strawberry___Leaf_scorch",
+      "Strawberry___healthy",
+      "Tomato___Bacterial_spot",
+      "Tomato___Early_blight",
+      "Tomato___Late_blight",
+      "Tomato___Leaf_Mold",
+      "Tomato___Septoria_leaf_spot",
+      "Tomato___Spider_mites Two-spotted_spider_mite",
+      "Tomato___Target_Spot",
+      "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
+      "Tomato___Tomato_mosaic_virus",
+      "Tomato___healthy"
+    ],
+    "classes_are_integer_indexes": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37
+    ]
+  },
+  "features": {
+    "order": [
+      "ResNet50 ImageNet1K V1 embedding (2048)",
+      "RGB histogram (24)",
+      "HSV histogram (24)",
+      "colour ratios: green, yellow, brown, dark (4)"
+    ],
+    "resnet_weights": "ResNet50_Weights.IMAGENET1K_V1",
+    "resnet_resize": [
+      224,
+      224
+    ],
+    "imagenet_mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "imagenet_std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "colour_source": "unresized original RGB image"
+  },
+  "training": {
+    "source_revision": "7aadc829823b810f11b68f5fc86525eb880d0cd6",
+    "python": "3.13.18",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "dataset": "PlantVillage raw/color subset",
+    "samples_per_class": 150,
+    "total_samples": 5700,
+    "classes": 38,
+    "split": "stratified 85:15",
+    "cross_validation": "5-fold StratifiedKFold",
+    "held_out_accuracy": 0.952046783625731,
+    "held_out_macro_f1": 0.9519886892593409,
+    "metrics_file": "../results/metrics.json",
+    "metrics_sha256": "facf2e56f33db7d267abcd654cdbfd12ada643b4948604252d25390f1dcbd586"
+  },
+  "source_sha256": {
+    "src/train_and_select.py": "a82e728cf2a575b1db969d2ed8923fe93300da6146525ecf0071ef15bb8f3d9a",
+    "src/feature_extractor.py": "4df987d87a5e970a918ab885d16be0eaa216c763e59d852d9d7caec6466a8bf7",
+    "src/predict.py": "8f0a8bdd9ceaadc60a7a32e78bcc86be016c80416a96e34e69d76175f6dbdc8d",
+    "src/data_loader.py": "c9120cab0c539430a44d6127308accaf3ee5241dc98fdb3e1de6201d2d64f3cb"
+  },
+  "training_dependencies": {
+    "torch": "2.14.1+cpu",
+    "torchvision": "0.29.1+cpu",
+    "numpy": "2.4.6",
+    "scikit-learn": "1.6.1",
+    "joblib": "1.6.0",
+    "opencv-python": "5.0.0.93",
+    "opencv-python-headless": "5.0.0.93",
+    "Pillow": "11.3.0",
+    "scipy": "1.16.3"
+  },
+  "local_inference_runtime": {
+    "python": "3.12.14",
+    "torch": "2.15.0+cpu",
+    "torchvision": "0.29.2+cpu",
+    "numpy": "2.5.5",
+    "scikit_learn": "1.6.1",
+    "joblib": "1.6.0",
+    "opencv": "4.14.0",
+    "pillow": "11.0.0"
+  },
+  "provenance_note": "Artifact and supplied source/metrics hashes matched the supplied provenance record. A matching digest verifies bytes against that record; provenance relies on the independently reviewed source/record, not the digest alone.",
+  "field_validation": "Not established. PlantVillage-held-out results do not establish field performance."
+}

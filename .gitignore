@@ -24,6 +24,9 @@ datasets/
 *.pth
 *.pt
 *.onnx
+*.joblib
+*.pkl
+*.pickle
 !models/README.md
 
 # Secrets and local configuration

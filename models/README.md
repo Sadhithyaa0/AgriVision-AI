@@ -1,3 +1,3 @@
-# Model checkpoints
+# Model artifacts
 
-No checkpoint is committed. Train one with the notebook and store it as a GitHub Release asset or in controlled external model storage. Pin the exact file's SHA-256 in deployment settings. Never load an unverified checkpoint from an unknown source.
+No trained artifact is committed. The hybrid backend expects the trusted binary at `models/best_model.joblib` for local use. Its required fields, class-index mapping, companion provenance metadata, SHA-256 flow, and validation command are documented in the root README. The existing Colab notebook produces a MobileNetV3 `.pth` checkpoint, which is not compatible with the hybrid backend. Keep model binaries outside Git, such as in a GitHub Release or controlled external storage, and configure the exact file's SHA-256 for remote acquisition. A checksum confirms integrity only; review artifact provenance before loading pickle-based joblib files.

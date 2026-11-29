@@ -1,1 +1,1 @@
-"""Model training and evaluation helpers."""
+"""Machine-learning components for AgriVision AI."""
