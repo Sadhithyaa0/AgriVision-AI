@@ -119,7 +119,7 @@ The home page and navigation work without model weights. Image uploads are valid
 
 ## GitHub setup instructions
 
-Create a public GitHub repository named `AgriVision-AI` with description: “AI-powered crop disease detection and agricultural decision-support platform using deep learning, PyTorch, MobileNetV3 and Streamlit.” When creating it, leave GitHub's initialize-with-README option unchecked because this project already has files. This working folder already has a local Git history and commit. After creating the empty remote repository, run these two commands from this folder:
+Create a public or private GitHub repository named `AgriVision-AI` with description: “AI-powered crop disease detection and agricultural decision-support platform using deep learning, PyTorch, MobileNetV3 and Streamlit.” When creating it, leave GitHub's initialize-with-README option unchecked because this project already has files. This working folder already has a local Git history and commit. After creating the empty remote repository, run these two commands from this folder:
 
 ```bash
 git remote add origin https://github.com/<YOUR_GITHUB_USERNAME>/AgriVision-AI.git
